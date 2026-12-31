@@ -200,8 +200,7 @@ public class OverlayService extends Service {
             }
             JSONArray mq = music.optJSONArray("queue");
             if (mq != null && mq.length() > 0) {
-                StringBuilder qb = new StringBuilder("Next (" + mq.length() + "):
-");
+                StringBuilder qb = new StringBuilder("Next (" + mq.length() + "):\n");
                 int max = Math.min(2, mq.length());
                 for (int i = 0; i < max; i++) {
                     JSONObject it = mq.optJSONObject(i);
@@ -209,8 +208,7 @@ public class OverlayService extends Service {
                     qb.append(i + 1).append(". ")
                       .append(it.optString("query", "-"))
                       .append(" (").append(it.optString("requester", "-")).append(")");
-                    if (i < max - 1) qb.append("
-");
+                    if (i < max - 1) qb.append("\n");
                 }
                 tvMusicQueue.setText(qb.toString());
             } else {
@@ -227,8 +225,7 @@ public class OverlayService extends Service {
 
         JSONArray vip = d.optJSONArray("vip");
         if (vip != null && vip.length() > 0) {
-            StringBuilder vb = new StringBuilder("VIP (" + vip.length() + "):
-");
+            StringBuilder vb = new StringBuilder("VIP (" + vip.length() + "):\n");
             int max = Math.min(3, vip.length());
             for (int i = 0; i < max; i++) {
                 JSONObject it = vip.optJSONObject(i);
@@ -236,8 +233,7 @@ public class OverlayService extends Service {
                 vb.append(i + 1).append(". ")
                   .append(it.optString("nickname", "-"))
                   .append(" -> ").append(it.optString("nickGame", "-"));
-                if (i < max - 1) vb.append("
-");
+                if (i < max - 1) vb.append("\n");
             }
             tvVipList.setText(vb.toString());
         } else {
@@ -246,8 +242,7 @@ public class OverlayService extends Service {
 
         JSONArray reg = d.optJSONArray("regular");
         if (reg != null && reg.length() > 0) {
-            StringBuilder rb = new StringBuilder("REG (" + reg.length() + "):
-");
+            StringBuilder rb = new StringBuilder("REG (" + reg.length() + "):\n");
             int max = Math.min(4, reg.length());
             for (int i = 0; i < max; i++) {
                 JSONObject it = reg.optJSONObject(i);
@@ -255,8 +250,7 @@ public class OverlayService extends Service {
                 rb.append(i + 1).append(". ")
                   .append(it.optString("nickname", "-"))
                   .append(" -> ").append(it.optString("nickGame", "-"));
-                if (i < max - 1) rb.append("
-");
+                if (i < max - 1) rb.append("\n");
             }
             tvRegList.setText(rb.toString());
         } else {
