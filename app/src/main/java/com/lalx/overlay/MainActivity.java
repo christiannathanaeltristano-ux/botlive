@@ -1,5 +1,6 @@
 package com.lalx.overlay;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -9,16 +10,14 @@ import android.provider.Settings;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
-import android.widget.SeekBar;
-import android.widget.TextView;
 import android.widget.Toast;
-import androidx.appcompat.app.AppCompatActivity;
 
-public class MainActivity extends AppCompatActivity {
-    private EditText etUrl;
-    private CheckBox cbLocked;
-    private SeekBar sbAlpha;
-    private TextView tvAlpha;
+public class MainActivity extends Activity {
+    private static final int REQ_OVERLAY = 1001;
+    private static final String PREFS = "lalx_hud_prefs";
+
+    private CheckBox chkLock, chkCustom;
+    private EditText edtCustomText;
     private SharedPreferences prefs;
 
     @Override
@@ -26,66 +25,82 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        prefs = getSharedPreferences("lalx_overlay", MODE_PRIVATE);
-        etUrl = findViewById(R.id.etUrl);
-        cbLocked = findViewById(R.id.cbLocked);
-        sbAlpha = findViewById(R.id.sbAlpha);
-        tvAlpha = findViewById(R.id.tvAlpha);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+
         Button btnStart = findViewById(R.id.btnStart);
         Button btnStop = findViewById(R.id.btnStop);
+        Button btnSaveCustom = findViewById(R.id.btnSaveCustom);
+        chkLock = findViewById(R.id.chkLock);
+        chkCustom = findViewById(R.id.chkCustom);
+        edtCustomText = findViewById(R.id.edtCustomText);
 
-        etUrl.setText(prefs.getString("url", "http://127.0.0.1:3000/api/status"));
-        cbLocked.setChecked(prefs.getBoolean("locked", false));
-        int alpha = prefs.getInt("alpha", 85);
-        sbAlpha.setProgress(alpha);
-        tvAlpha.setText("Transparansi kartu: " + alpha + "%");
+        chkLock.setChecked(prefs.getBoolean("lock_touch", false));
+        chkCustom.setChecked(prefs.getBoolean("custom_enabled", true));
+        edtCustomText.setText(prefs.getString("custom_text", "LIVE • !mabar"));
 
-        sbAlpha.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                int v = Math.max(25, progress);
-                tvAlpha.setText("Transparansi kartu: " + v + "%");
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        chkLock.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            prefs.edit().putBoolean("lock_touch", isChecked).apply();
+            Intent i = new Intent(this, OverlayService.class);
+            i.setAction(OverlayService.ACTION_REFRESH);
+            startService(i);
+        });
+
+        chkCustom.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            prefs.edit().putBoolean("custom_enabled", isChecked).apply();
+            Intent i = new Intent(this, OverlayService.class);
+            i.setAction(OverlayService.ACTION_REFRESH);
+            startService(i);
+        });
+
+        btnSaveCustom.setOnClickListener(v -> {
+            String txt = edtCustomText.getText().toString().trim();
+            prefs.edit()
+                    .putString("custom_text", txt)
+                    .putBoolean("custom_enabled", chkCustom.isChecked())
+                    .apply();
+            Intent i = new Intent(this, OverlayService.class);
+            i.setAction(OverlayService.ACTION_REFRESH);
+            startService(i);
+            Toast.makeText(this, "Custom teks diperbarui", Toast.LENGTH_SHORT).show();
         });
 
         btnStart.setOnClickListener(v -> {
-            if (!Settings.canDrawOverlays(this)) {
-                Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:" + getPackageName()));
-                startActivity(i);
-                Toast.makeText(this, "Aktifkan izin tampil di atas aplikasi lain", Toast.LENGTH_LONG).show();
-                return;
-            }
-            if (Build.VERSION.SDK_INT >= 33) {
-                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 101);
-            }
-            String url = etUrl.getText().toString().trim();
-            int a = Math.max(25, sbAlpha.getProgress());
-            boolean locked = cbLocked.isChecked();
-            prefs.edit()
-                    .putString("url", url)
-                    .putInt("alpha", a)
-                    .putBoolean("locked", locked)
-                    .apply();
-
-            Intent svc = new Intent(this, OverlayService.class);
-            svc.putExtra("url", url);
-            svc.putExtra("alpha", a);
-            svc.putExtra("locked", locked);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(svc);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                Intent intent = new Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName())
+                );
+                startActivityForResult(intent, REQ_OVERLAY);
             } else {
-                startService(svc);
+                startOverlay();
             }
-            Toast.makeText(this, "Overlay aktif", Toast.LENGTH_SHORT).show();
         });
 
         btnStop.setOnClickListener(v -> {
-            Intent svc = new Intent(this, OverlayService.class);
-            stopService(svc);
-            Toast.makeText(this, "Overlay dimatikan", Toast.LENGTH_SHORT).show();
+            stopService(new Intent(this, OverlayService.class));
+            Toast.makeText(this, "Overlay dihentikan", Toast.LENGTH_SHORT).show();
         });
+    }
+
+    private void startOverlay() {
+        Intent i = new Intent(this, OverlayService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(i);
+        } else {
+            startService(i);
+        }
+        Toast.makeText(this, "Overlay aktif", Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_OVERLAY) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+                startOverlay();
+            } else {
+                Toast.makeText(this, "Izin overlay ditolak", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 }
