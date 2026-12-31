@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cardRoot"
+    android:layout_width="175dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/bg_card"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="5dp">
+
+        <TextView
+            android:id="@+id/tvHeader"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="LIVE BOT"
+            android:textColor="#F1F5F9"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvCoin"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0 koin"
+            android:textColor="#FBBF24"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/boxMusic"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/bg_now"
+        android:padding="5dp"
+        android:layout_marginBottom="5dp">
+
+        <TextView
+            android:id="@+id/tvMusicTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Lagu: -"
+            android:textColor="#4ADE80"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/tvMusicReq"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="req: -"
+            android:textColor="#CBD5E1"
+            android:textSize="9sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvMusicQueue"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Next: -"
+        android:textColor="#94A3B8"
+        android:textSize="9sp"
+        android:maxLines="3"
+        android:ellipsize="end"
+        android:layout_marginBottom="5dp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#22FFFFFF"
+        android:layout_marginBottom="4dp" />
+
+    <TextView
+        android:id="@+id/tvMabarNow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="MAIN: -"
+        android:textColor="#38BDF8"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:layout_marginBottom="2dp" />
+
+    <TextView
+        android:id="@+id/tvVipList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="VIP (0): -"
+        android:textColor="#FBBF24"
+        android:textSize="9sp"
+        android:maxLines="4"
+        android:ellipsize="end"
+        android:layout_marginBottom="2dp" />
+
+    <TextView
+        android:id="@+id/tvRegList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="REG (0): -"
+        android:textColor="#E2E8F0"
+        android:textSize="9sp"
+        android:maxLines="5"
+        android:ellipsize="end" />
+
+</LinearLayout>

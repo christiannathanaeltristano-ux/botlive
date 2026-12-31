@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#0F1115"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Lalx Live Overlay"
+        android:textColor="#F1F5F9"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="4dp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Vertical mini card (native, touch-through)"
+        android:textColor="#94A3B8"
+        android:textSize="12sp"
+        android:layout_marginBottom="20dp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Endpoint URL"
+        android:textColor="#CBD5E1"
+        android:textSize="12sp" />
+
+    <EditText
+        android:id="@+id/etUrl"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="http://127.0.0.1:3000/api/status"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#64748B"
+        android:backgroundTint="#38BDF8"
+        android:singleLine="true"
+        android:textSize="13sp"
+        android:layout_marginBottom="16dp" />
+
+    <CheckBox
+        android:id="@+id/cbLocked"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Kunci sentuhan (tembus ke game)"
+        android:textColor="#E2E8F0"
+        android:checked="false"
+        android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:id="@+id/tvAlpha"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Transparansi kartu: 85%"
+        android:textColor="#CBD5E1"
+        android:textSize="12sp" />
+
+    <SeekBar
+        android:id="@+id/sbAlpha"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="100"
+        android:progress="85"
+        android:layout_marginBottom="24dp" />
+
+    <Button
+        android:id="@+id/btnStart"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Mulai Overlay"
+        android:backgroundTint="#22C55E"
+        android:textColor="#0F1115"
+        android:textStyle="bold"
+        android:layout_marginBottom="10dp" />
+
+    <Button
+        android:id="@+id/btnStop"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Stop Overlay"
+        android:backgroundTint="#334155"
+        android:textColor="#F1F5F9" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:textColor="#64748B"
+        android:textSize="12sp"
+        android:text="Tips: mulai tanpa centang kunci dulu, geser kartu ke pojok layar game, lalu kunci lewat notifikasi biar gak kepencet saat main." />
+
+</LinearLayout>
