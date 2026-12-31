@@ -18,6 +18,7 @@ import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
@@ -40,19 +41,13 @@ public class OverlayService extends Service {
     private static final String[] BRAILLE = {"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"};
 
     private WindowManager wm;
-    private LinearLayout root;
-    private WindowManager.LayoutParams params;
     private SharedPreferences prefs;
 
-    // Zone 1: Mabar (Top-Left)
-    private TextView tvMainLabel;
-    private TextView tvQueueList;
+    private LinearLayout boxMabar, boxMusic, boxCustom;
+    private WindowManager.LayoutParams lpMabar, lpMusic, lpCustom;
 
-    // Zone 2: Music (Top-Center)
-    private TextView tvMusicTitle;
-    private TextView tvMusicReq;
-
-    // Zone 3: Custom (Top-Right)
+    private TextView tvMainLabel, tvQueueList;
+    private TextView tvMusicTitle, tvMusicReq;
     private TextView tvCustom;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -93,7 +88,7 @@ public class OverlayService extends Service {
         running = true;
 
         startForegroundNotification();
-        buildHud();
+        buildWidgets();
         applyPrefs();
 
         handler.post(pollTask);
@@ -139,111 +134,181 @@ public class OverlayService extends Service {
         return tv;
     }
 
-    private void buildHud() {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int padH = dp(10);
-        int padV = dp(6);
-
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(padH, padV, padH, padV);
-        root.setBackgroundColor(Color.TRANSPARENT);
-        root.setWeightSum(10f);
-
-        // ZONE 1: MABAR (Top-Left, 30%)
-        LinearLayout zoneLeft = new LinearLayout(this);
-        zoneLeft.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams lpLeft = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.0f);
-        lpLeft.rightMargin = dp(8);
-        zoneLeft.setLayoutParams(lpLeft);
-
-        tvMainLabel = makeHudText(12f, true, Gravity.START);
-        tvMainLabel.setText("MAIN: -");
-
-        tvQueueList = makeHudText(10.5f, false, Gravity.START);
-        tvQueueList.setSingleLine(false);
-        tvQueueList.setMaxLines(3);
-        tvQueueList.setTextColor(Color.parseColor("#E6FFFFFF"));
-        tvQueueList.setText("");
-
-        zoneLeft.addView(tvMainLabel);
-        zoneLeft.addView(tvQueueList);
-
-        // ZONE 2: MUSIC (Top-Center, 42%)
-        LinearLayout zoneCenter = new LinearLayout(this);
-        zoneCenter.setOrientation(LinearLayout.VERTICAL);
-        zoneCenter.setGravity(Gravity.CENTER_HORIZONTAL);
-        LinearLayout.LayoutParams lpCenter = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 4.2f);
-        lpCenter.leftMargin = dp(4);
-        lpCenter.rightMargin = dp(4);
-        zoneCenter.setLayoutParams(lpCenter);
-
-        tvMusicTitle = makeHudText(12f, true, Gravity.CENTER);
-        tvMusicTitle.setText("");
-
-        tvMusicReq = makeHudText(10f, false, Gravity.CENTER);
-        tvMusicReq.setTextColor(Color.parseColor("#D8FFFFFF"));
-        tvMusicReq.setText("");
-
-        zoneCenter.addView(tvMusicTitle);
-        zoneCenter.addView(tvMusicReq);
-
-        // ZONE 3: CUSTOM TEXT (Top-Right, 28%)
-        LinearLayout zoneRight = new LinearLayout(this);
-        zoneRight.setOrientation(LinearLayout.VERTICAL);
-        zoneRight.setGravity(Gravity.END);
-        LinearLayout.LayoutParams lpRight = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.8f);
-        lpRight.leftMargin = dp(8);
-        zoneRight.setLayoutParams(lpRight);
-
-        tvCustom = makeHudText(11f, true, Gravity.END);
-        tvCustom.setText("");
-
-        zoneRight.addView(tvCustom);
-
-        root.addView(zoneLeft);
-        root.addView(zoneCenter);
-        root.addView(zoneRight);
-
+    private WindowManager.LayoutParams makeParams(int x, int y, boolean locked) {
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
 
         int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+        if (locked) {
+            flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        }
 
-        params = new WindowManager.LayoutParams(
-                Math.max(dm.widthPixels, 1),
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 type,
                 flags,
                 PixelFormat.TRANSLUCENT
         );
-        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        params.x = 0;
-        params.y = dp(4);
-
-        wm.addView(root, params);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.x = x;
+        lp.y = y;
+        return lp;
     }
 
-    private void applyPrefs() {
-        if (root == null || params == null) return;
-        boolean customOn = prefs.getBoolean("custom_enabled", true);
-        String customText = prefs.getString("custom_text", "LIVE • !mabar");
+    private void attachDrag(View view, WindowManager.LayoutParams lp, String keyX, String keyY) {
+        view.setOnTouchListener(new View.OnTouchListener() {
+            private int startX, startY;
+            private float touchX, touchY;
 
-        tvCustom.setVisibility(customOn && !customText.isEmpty() ? View.VISIBLE : View.INVISIBLE);
-        tvCustom.setText(customText);
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (prefs.getBoolean("lock_touch", false)) return false;
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startX = lp.x;
+                        startY = lp.y;
+                        touchX = event.getRawX();
+                        touchY = event.getRawY();
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        lp.x = startX + Math.round(event.getRawX() - touchX);
+                        lp.y = startY + Math.round(event.getRawY() - touchY);
+                        try {
+                            wm.updateViewLayout(v, lp);
+                        } catch (Exception ignored) {
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        prefs.edit()
+                                .putInt(keyX, lp.x)
+                                .putInt(keyY, lp.y)
+                                .apply();
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
 
-        // Pure HUD is always non-blocking for touch to game
-        params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+    private void buildWidgets() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int screenW = Math.max(dm.widthPixels, 1080);
+        boolean locked = prefs.getBoolean("lock_touch", false);
+
+        // 1. MABAR (Default Top-Left)
+        boxMabar = new LinearLayout(this);
+        boxMabar.setOrientation(LinearLayout.VERTICAL);
+        boxMabar.setPadding(dp(8), dp(4), dp(8), dp(4));
+
+        tvMainLabel = makeHudText(12f, true, Gravity.START);
+        tvMainLabel.setMaxWidth(dp(180));
+        tvMainLabel.setText("MAIN: -");
+
+        tvQueueList = makeHudText(10.5f, false, Gravity.START);
+        tvQueueList.setSingleLine(false);
+        tvQueueList.setMaxLines(3);
+        tvQueueList.setMaxWidth(dp(180));
+        tvQueueList.setTextColor(Color.parseColor("#E6FFFFFF"));
+        tvQueueList.setText("");
+
+        boxMabar.addView(tvMainLabel);
+        boxMabar.addView(tvQueueList);
+
+        int mX = prefs.getInt("mabar_x", dp(16));
+        int mY = prefs.getInt("mabar_y", dp(40));
+        lpMabar = makeParams(mX, mY, locked);
+        attachDrag(boxMabar, lpMabar, "mabar_x", "mabar_y");
+        wm.addView(boxMabar, lpMabar);
+
+        // 2. MUSIC (Default Top-Center)
+        boxMusic = new LinearLayout(this);
+        boxMusic.setOrientation(LinearLayout.VERTICAL);
+        boxMusic.setGravity(Gravity.CENTER_HORIZONTAL);
+        boxMusic.setPadding(dp(10), dp(4), dp(10), dp(4));
+
+        tvMusicTitle = makeHudText(12f, true, Gravity.CENTER);
+        tvMusicTitle.setMaxWidth(dp(240));
+
+        tvMusicReq = makeHudText(10f, false, Gravity.CENTER);
+        tvMusicReq.setMaxWidth(dp(240));
+        tvMusicReq.setTextColor(Color.parseColor("#D8FFFFFF"));
+
+        boxMusic.addView(tvMusicTitle);
+        boxMusic.addView(tvMusicReq);
+
+        int muX = prefs.getInt("music_x", Math.max(dp(120), (screenW / 2) - dp(90)));
+        int muY = prefs.getInt("music_y", dp(48));
+        lpMusic = makeParams(muX, muY, locked);
+        attachDrag(boxMusic, lpMusic, "music_x", "music_y");
+        wm.addView(boxMusic, lpMusic);
+
+        // 3. CUSTOM TEXT (Default Top-Right)
+        boxCustom = new LinearLayout(this);
+        boxCustom.setOrientation(LinearLayout.VERTICAL);
+        boxCustom.setGravity(Gravity.END);
+        boxCustom.setPadding(dp(8), dp(4), dp(8), dp(4));
+
+        tvCustom = makeHudText(11f, true, Gravity.END);
+        tvCustom.setMaxWidth(dp(180));
+        boxCustom.addView(tvCustom);
+
+        int cX = prefs.getInt("custom_x", Math.max(dp(200), screenW - dp(160)));
+        int cY = prefs.getInt("custom_y", dp(40));
+        lpCustom = makeParams(cX, cY, locked);
+        attachDrag(boxCustom, lpCustom, "custom_x", "custom_y");
+        wm.addView(boxCustom, lpCustom);
+    }
+
+    private void updateLockFlag(View v, WindowManager.LayoutParams lp, boolean locked) {
+        if (locked) {
+            lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            v.setBackgroundColor(Color.TRANSPARENT);
+        } else {
+            lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            v.setBackgroundColor(Color.parseColor("#44000000"));
+        }
         try {
-            wm.updateViewLayout(root, params);
+            wm.updateViewLayout(v, lp);
         } catch (Exception ignored) {
         }
     }
 
+    private void applyPrefs() {
+        if (boxMabar == null || boxMusic == null || boxCustom == null) return;
+
+        boolean locked = prefs.getBoolean("lock_touch", false);
+        boolean customOn = prefs.getBoolean("custom_enabled", true);
+        String customText = prefs.getString("custom_text", "LIVE • !mabar");
+
+        tvCustom.setText(customText);
+        boxCustom.setVisibility(customOn && !customText.isEmpty() ? View.VISIBLE : View.GONE);
+
+        // Placeholder saat unlock agar posisi Musik tetap terlihat & mudah digeser
+        if (lastSong.isEmpty()) {
+            if (!locked) {
+                tvMusicTitle.setText("⠋ [Area Musik]");
+                tvMusicReq.setText("req by @user");
+                boxMusic.setVisibility(View.VISIBLE);
+            } else {
+                tvMusicTitle.setText("");
+                tvMusicReq.setText("");
+                boxMusic.setVisibility(View.GONE);
+            }
+        } else {
+            boxMusic.setVisibility(View.VISIBLE);
+        }
+
+        updateLockFlag(boxMabar, lpMabar, locked);
+        updateLockFlag(boxMusic, lpMusic, locked);
+        updateLockFlag(boxCustom, lpCustom, locked);
+    }
+
     private void animateMusicIn(String title, String req) {
+        boxMusic.setVisibility(View.VISIBLE);
         tvMusicTitle.setText(BRAILLE[brailleIdx] + " " + title);
         tvMusicReq.setText(req.isEmpty() ? "" : "req by @" + req.replace("@", ""));
 
@@ -306,7 +371,6 @@ public class OverlayService extends Service {
 
                 JSONObject json = new JSONObject(sb.toString());
 
-                // Music extraction
                 String song = json.optString("title", "");
                 if (song.isEmpty()) song = json.optString("song", "");
                 String req = json.optString("requester", "");
@@ -318,7 +382,6 @@ public class OverlayService extends Service {
                     if (req.isEmpty()) req = musicObj.optString("requester", musicObj.optString("user", ""));
                 }
 
-                // Mabar extraction
                 String mainName = json.optString("main", "-");
                 if (mainName.isEmpty()) mainName = "-";
 
@@ -347,13 +410,21 @@ public class OverlayService extends Service {
 
                 handler.post(() -> {
                     if (!running) return;
+                    boolean locked = prefs.getBoolean("lock_touch", false);
 
                     if (fSong.isEmpty()) {
                         if (!lastSong.isEmpty()) {
                             lastSong = "";
                             lastReq = "";
-                            tvMusicTitle.setText("");
-                            tvMusicReq.setText("");
+                            if (locked) {
+                                tvMusicTitle.setText("");
+                                tvMusicReq.setText("");
+                                boxMusic.setVisibility(View.GONE);
+                            } else {
+                                tvMusicTitle.setText("⠋ [Area Musik]");
+                                tvMusicReq.setText("req by @user");
+                                boxMusic.setVisibility(View.VISIBLE);
+                            }
                         }
                     } else if (!fSong.equals(lastSong) || !fReq.equals(lastReq)) {
                         lastSong = fSong;
@@ -386,11 +457,10 @@ public class OverlayService extends Service {
     public void onDestroy() {
         running = false;
         handler.removeCallbacksAndMessages(null);
-        if (root != null && wm != null) {
-            try {
-                wm.removeView(root);
-            } catch (Exception ignored) {
-            }
+        if (wm != null) {
+            try { if (boxMabar != null) wm.removeView(boxMabar); } catch (Exception ignored) {}
+            try { if (boxMusic != null) wm.removeView(boxMusic); } catch (Exception ignored) {}
+            try { if (boxCustom != null) wm.removeView(boxCustom); } catch (Exception ignored) {}
         }
         super.onDestroy();
     }
